@@ -21,6 +21,31 @@ from lightning_ir.models import CoilConfig, ColConfig
 DATA_DIR = Path(__file__).parent / "data"
 
 
+@pytest.mark.parametrize("queries", [["query"], ["query one", "query two"], ("query",), ("query one", "query two")])
+def test_score_rejects_flat_docs_for_query_sequences(
+    module: LightningIRModule, queries: Sequence[str], monkeypatch: pytest.MonkeyPatch
+):
+    def forward(batch):
+        pytest.fail("Invalid score inputs must be rejected before the forward pass")
+
+    monkeypatch.setattr(module, "forward", forward)
+    with pytest.raises(ValueError, match="docs must be nested"):
+        module.score(queries, ["document one", "document two"])
+
+
+@pytest.mark.parametrize(
+    ("queries", "docs"),
+    [
+        ("query", ["document one", "document two"]),
+        (["query one", "query two"], [["document one"], ["document two"]]),
+    ],
+)
+def test_score_accepts_string_query_or_nested_docs(module: LightningIRModule, queries, docs):
+    output = module.score(queries, docs)
+    assert output.scores is not None
+    assert output.scores.shape == (2,)
+
+
 def tuples_datamodule(module: LightningIRModule, inference_datasets: Sequence[RunDataset]) -> LightningIRDataModule:
     datamodule = LightningIRDataModule(
         num_workers=0,
