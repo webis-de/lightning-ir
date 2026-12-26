@@ -145,12 +145,17 @@ class LightningIRModule(LightningModule):
 
         Args:
             queries (Sequence[str] | str): Queries to score.
-            docs (Sequence[Sequence[str]] | Sequence[str]): Documents to score.
+            docs (Sequence[Sequence[str]] | Sequence[str]): Documents to score. For a sequence of queries, provide
+                a nested sequence with one document group per query.
         Returns:
             LightningIROutput: Model output containing the scores.
+        Raises:
+            ValueError: If queries is a sequence and docs is a flat sequence.
         """
         if isinstance(queries, str):
             queries = (queries,)
+        elif isinstance(docs[0], str):
+            raise ValueError("docs must be nested when queries is a sequence, e.g. [['doc 1'], ['doc 2']].")
         if isinstance(docs[0], str):
             docs = (docs,)
         batch = RankBatch(queries, docs, None, None)
